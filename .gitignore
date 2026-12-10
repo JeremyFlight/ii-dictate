@@ -1,0 +1,20 @@
+# Build output: rebuilt from the source by ti build
+ios/build/
+android/build/
+
+# The built module zips: attach them to a GitHub release instead (see README)
+ios/dist/
+android/dist/
+
+# Xcode per-user state
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# Gradle and Android Studio
+.gradle/
+local.properties
+*.iml
+.idea/
+
+# macOS
+.DS_Store

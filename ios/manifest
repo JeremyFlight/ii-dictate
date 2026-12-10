@@ -1,0 +1,19 @@
+#
+# this is your module manifest and used by Titanium
+# during compilation, packaging, distribution, etc.
+#
+version: 1.0.0
+apiversion: 2
+architectures: arm64 x86_64
+mac: true
+description: ii-dictate
+author: Rubiqa
+license: Specify your license
+copyright: Copyright (c) 2026 by Rubiqa
+
+# these should not be edited
+name: ii-dictate
+moduleid: uk.co.rubiqa.dictate
+guid: 99814812-d3fa-4b97-9093-697cd79ffb19
+platform: iphone
+minsdk: 14.0.1.GA
