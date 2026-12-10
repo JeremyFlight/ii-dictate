@@ -1,36 +1,40 @@
-// This is a test harness for your module
-// You should do something interesting in this harness
-// to test out the module and to provide instructions
-// to users on how to use it by example.
+// ii-dictate example: a text area and a button. Tap the button and speak; tap again (or pause) to stop
+const dictate = require("uk.co.rubiqa.dictate");
 
+const win = Ti.UI.createWindow({backgroundColor: "#fff", layout: "vertical"});
+const notes = Ti.UI.createTextArea({top: 60, left: 20, right: 20, height: 200, borderColor: "#ccc", borderWidth: 1});
+const button = Ti.UI.createButton({top: 20, title: "Dictate"});
 
-// open a single window
-const win = Ti.UI.createWindow();
-const label = Ti.UI.createLabel();
-win.add(label);
+win.add(notes);
+win.add(button);
+
+let strBefore = "";
+
+dictate.addEventListener("start", () => { button.title = "Listening… tap to stop"; });
+dictate.addEventListener("partial", (e) => { notes.value = strBefore + e.text; });
+dictate.addEventListener("result", (e) => { notes.value = strBefore + e.text; });
+dictate.addEventListener("error", (e) => { alert(e.message); });
+dictate.addEventListener("end", () => { button.title = "Dictate"; });
+
+button.addEventListener("click", () => {
+
+    if (dictate.isListening) {
+        dictate.stop();
+        return;
+    }
+
+    if (! dictate.isAvailable()) {
+        alert("Speech recognition isn't available on this device");
+        return;
+    }
+
+    dictate.requestPermission((e) => {
+        if (e.granted || e.success) {
+            strBefore = notes.value ? notes.value + "\n" : "";
+            dictate.start({locale: "en-GB"});
+        }
+    });
+
+});
+
 win.open();
-
-// TODO: write your module tests here
-import ii_dictate  from 'uk.co.rubiqa.dictate';
-Ti.API.info("module is => " + ii_dictate);
-
-label.text = ii_dictate.example();
-
-Ti.API.info("module exampleProp is => " + ii_dictate.exampleProp);
-ii_dictate.exampleProp = "This is a test value";
-
-if (Ti.Platform.name == "android") {
-	const proxy = ii_dictate.createExample({
-		message: "Creating an example Proxy",
-		backgroundColor: "red",
-		width: 100,
-		height: 100,
-		top: 100,
-		left: 150
-	});
-
-	proxy.printMessage("Hello world!");
-	proxy.message = "Hi world!.  It's me again.";
-	proxy.printMessage("Hello world!");
-	win.add(proxy);
-}

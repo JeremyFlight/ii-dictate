@@ -1,101 +1,104 @@
-# Titanium SDK Module Project
+# ii-dictate
 
-This is a skeleton Titanium Mobile Mobile module project.
+A Titanium module for speech to text. The user taps a button and speaks, and the words arrive as text while they
+talk, ready to put into a text field. It uses each platform's own speech recognition, on the device wherever the
+phone supports it. No audio is recorded to a file or sent to your server.
 
-## Module Naming
+- One JavaScript API on iOS and Android
+- Live results while the user speaks, then a final result
+- Stops by itself after a pause, or when you call `stop()`
+- Words and phrases to listen out for, such as specialist terms the recogniser might otherwise mishear
+- Punctuation, and a full stop at the end of each sentence
+- On-device recognition where available: iOS's Speech framework, and Android 12 and later
 
-Choose a unique module id for your module.  This ID usually follows a namespace
-convention using DNS notation.  For example, com.appcelerator.module.test.  This
-ID can only be used once by all public modules in Titanium.
+The module id is `uk.co.rubiqa.dictate`. It's built and tested with Titanium SDK 14.0.1 (Xcode 27.2), and released
+under the MIT licence.
 
-## Getting Started
+## Installing
 
-1. Edit the `manifest` with the appropriate details about your module.
-2. Edit the `LICENSE` to add your license details.
-3. Place any assets (such as PNG files) that are required anywhere in the module folder.
-4. Edit the `timodule.xml` and configure desired settings.
-5. Code and build.
+Download the iOS and Android zips from the latest [release](../../releases), unzip both into your Titanium project
+folder (they unpack into `modules/`), and add the module to `tiapp.xml`:
 
-## Documentation
------------------------------
-
-You should provide at least minimal documentation for your module in `documentation` folder using the Markdown syntax.
-
-For more information on the Markdown syntax, refer to this documentation at:
-
-<http://daringfireball.net/projects/markdown/>
-
-## Example
-
-The `example` directory contains a skeleton application test harness that can be
-used for testing and providing an example of usage to the users of your module.
-
-## Building
-
-Simply run `ti build -p [ios|android] --build-only` which will compile and package your module.
-
-## Linting
-
-You can use `clang` to lint your code. A default linting style is included inside the module main folder.
-Run `clang-format -style=file -i SRC_FILE` in the module root to lint the `SRC_FILE`. You can also patterns,
-like `clang-format -style=file -i Classes/*`
-
-## Install
-
-To use your module locally inside an app you can copy the zip file into the app root folder and compile your app.
-The file will automatically be extracted and copied into the correct `modules/` folder.
-
-If you want to use your module globally in all your apps you have to do the following:
-
-### macOS
-
-Copy the distribution zip file into the `~/Library/Application Support/Titanium` folder
-
-### Linux
-
-Copy the distribution zip file into the `~/.titanium` folder
-
-### Windows
-Copy the distribution zip file into the `C:\ProgramData\Titanium` folder
-
-## Project Usage
-
-Register your module with your application by editing `tiapp.xml` and adding your module.
-Example:
-
-<modules>
-  <module version="1.0.0">uk.co.rubiqa.dictate</module>
-</modules>
-
-When you run your project, the compiler will combine your module along with its dependencies
-and assets into the application.
-
-## Example Usage
-
-To use your module in code, you will need to require it.
-
-### ES6+ (recommended)
-
-```js
-import MyModule from 'uk.co.rubiqa.dictate';
-MyModule.foo();
+```xml
+<module version="1.0.0">uk.co.rubiqa.dictate</module>
 ```
 
-### ES5
+iOS asks the user before an app can use the microphone or speech recognition, and shows your reasons. Add both to
+the `<plist><dict>` in `tiapp.xml`'s `<ios>` section:
 
-```js
-var MyModule = require('uk.co.rubiqa.dictate');
-MyModule.foo();
+```xml
+<key>NSMicrophoneUsageDescription</key>
+<string>The app listens when you dictate notes</string>
+<key>NSSpeechRecognitionUsageDescription</key>
+<string>The app turns what you say into written notes. This happens on your phone.</string>
 ```
 
-## Testing
+On Android the module adds the `RECORD_AUDIO` permission itself, and the `<queries>` entry Android 11 and later need
+before an app can find the phone's speech service.
 
-To test your module with the example, use:
+## Using it
 
 ```js
-ti build -p [ios|android]
+const dictate = require("uk.co.rubiqa.dictate");
+
+if (! dictate.isAvailable()) {
+    // No speech recognition on this phone: hide the microphone button
+}
+
+dictate.addEventListener("start", () => { /* listening: show it */ });
+dictate.addEventListener("partial", (e) => { textArea.value = e.text; });   // the words so far
+dictate.addEventListener("result", (e) => { textArea.value = e.text; });    // the final text ("" if nothing was heard)
+dictate.addEventListener("error", (e) => { alert(e.message); });            // e.code: permission, unavailable, audio, network, recognition
+dictate.addEventListener("end", () => { /* finished: back to normal. Always comes last */ });
+
+dictate.requestPermission((e) => {
+    // iOS: {granted}. Android: Titanium's own answer, {success}
+    if (e.granted || e.success) {
+        dictate.start({
+            locale: "en-GB",                                   // the default
+            contextualStrings: ["cover drive", "off stump"],   // words and phrases to listen out for
+            onDevice: true,                                    // the default: stay on the phone where possible
+            silenceTimeout: 2.5,                               // seconds of quiet before it stops by itself (0: never)
+        });
+    }
+});
+
+dictate.stop();      // stop listening: the final result follows
+dictate.cancel();    // stop listening, with no result
 ```
 
-This will execute the app.js in the example/ folder as a Titanium application.
+`hasPermission()` says whether the permissions are already granted, and `isListening` whether it's listening now.
 
-Code strong!
+Each `partial` and `result` event holds the whole of the session's text so far, not just the newest words, so set
+the field's value rather than adding to it. To keep text that was already in the field, hold on to it when you call
+`start()` and put the dictated text after it.
+
+## How it works
+
+- **iOS:** the Speech framework, with `AVAudioEngine` for the microphone. With `onDevice` and a phone that supports
+  it, recognition uses `requiresOnDeviceRecognition`, so no audio goes to Apple and there's no one-minute limit.
+  Punctuation is on from iOS 16. After a pause iOS starts a fresh transcript, so the module keeps the finished
+  sentences and adds the new ones after them. The app's audio session is put back afterwards, so video and sound
+  playback carry on working.
+- **Android:** `SpeechRecognizer`. With `onDevice` it uses on-device recognition on Android 12 and later where the
+  phone has it, and otherwise the phone's own speech service (Google's, on most phones), which needs a connection.
+  Punctuation and `contextualStrings` work on Android 13 and later; the phrases are only used by on-device
+  recognition. Android's speech service listens for one stretch of speech, ending at a pause, and decides itself how
+  long a pause that is: `silenceTimeout` is a hint.
+
+## Building and releasing
+
+```bash
+cd ios && ti build -p ios --build-only
+cd ../android && ti build -p android --build-only
+```
+
+Each build puts a zip in its `dist` folder.
+
+For a new version, raise `version` in both `ios/manifest` and `android/manifest`, build both, commit, and tag the
+release with the same version (`git tag v1.0.1`). Attach the two zips to the GitHub release for that tag, rather than
+committing them: `dist` and `build` are in `.gitignore`.
+
+## Licence
+
+MIT: see [LICENSE](LICENSE). Issues and pull requests are welcome.

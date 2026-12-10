@@ -6,9 +6,9 @@ version: 1.0.0
 apiversion: 2
 architectures: arm64 x86_64
 mac: true
-description: ii-dictate
+description: Speech to text: dictate into the app, recognised on the device where possible
 author: Rubiqa
-license: Specify your license
+license: MIT
 copyright: Copyright (c) 2026 by Rubiqa
 
 # these should not be edited
